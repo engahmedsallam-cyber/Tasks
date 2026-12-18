@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مهامي">
+<title>مهامي اليومية</title>
+<style>
+body{margin:0;font-family:-apple-system,Tahoma,sans-serif;background:#f4f7f8;color:#12343b;padding:16px;padding-top:env(safe-area-inset-top)}
+h1{font-size:26px;margin:12px 0}
+.card{background:linear-gradient(135deg,#0f5e57,#12343b);color:#fff;border-radius:24px;padding:20px;display:flex;align-items:center;gap:20px}
+.ring{width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold}
+.ring span{background:#12343b;border-radius:50%;width:82px;height:82px;display:flex;align-items:center;justify-content:center}
+.big{font-size:34px;font-weight:bold}
+.days{display:flex;gap:6px;margin:16px 0;overflow-x:auto}
+.day{flex:1;min-width:44px;background:#fff;border-radius:14px;padding:8px 2px;text-align:center;font-size:13px}
+.day.sel{background:#0f6b5c;color:#fff}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+button{font-family:inherit}
+.nav button{background:#fff;border:0;border-radius:12px;padding:10px 16px;font-size:18px}
+.list{background:#fff;border-radius:20px;overflow:hidden}
+.task{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid #eee;font-size:17px}
+.task.done{background:#e3f4ee;color:#0f6b5c}
+.box{width:30px;height:30px;border:2px solid #999;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+.done .box{background:#0f6b5c;border-color:#0f6b5c}
+.txt{flex:1}
+.del{background:none;border:0;color:#c33;font-size:20px}
+.add{display:flex;gap:8px;margin-top:16px}
+.add input{flex:1;padding:14px;border-radius:14px;border:1px solid #ccc;font-size:16px;font-family:inherit}
+.add button{background:#0f6b5c;color:#fff;border:0;border-radius:14px;padding:0 20px;font-size:16px}
+.small{color:#555;font-size:14px;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>مهامي اليومية</h1>
+<div class="card"><div class="ring" id="ring"><span id="pct"></span></div><div><div id="dt"></div><div class="big" id="cnt"></div></div></div>
+<div class="nav"><button onclick="shiftWeek(-1)">›</button><span id="range"></span><button onclick="shiftWeek(1)">‹</button></div>
+<div class="days" id="days"></div>
+<div class="small" id="week"></div>
+<div class="list" id="list"></div>
+<div class="add"><input id="newt" placeholder="مهمة جديدة"><button onclick="addTask()">إضافة</button></div>
+<div class="small">الحفظ تلقائي في المتصفح على جهازك</div>
+<script>
+const DEFAULT=['الاستيقاظ قبل الفجر (الهدف 5:30–6:00)','تجديد النية','ترتيب الغرفة','عدم استخدام الهاتف أول ساعة','غسل الأسنان صباحًا','تمارين لمدة 15 دقيقة','تناول الإفطار','أذكار الصباح','قراءة نصف حزب من القرآن','الصلاة في جماعة','صلاة النوافل','غسل الأسنان مساءً','القراءة قبل النوم (20 دقيقة)','إغلاق الهاتف الساعة 10 مساءً'];
+let tasks=JSON.parse(localStorage.getItem('tasks')||'null')||DEFAULT.map((t,i)=>({id:i+1,t}));
+let checks=JSON.parse(localStorage.getItem('checks')||'{}');
+let nextId=Math.max(...tasks.map(x=>x.id),0)+1;
+let sel=new Date();let weekOffset=0;
+const save=()=>{localStorage.setItem('tasks',JSON.stringify(tasks));localStorage.setItem('checks',JSON.stringify(checks))};
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const doneCount=d=>tasks.filter(x=>(checks[key(d)]||[]).includes(x.id)).length;
+function weekStart(){const d=new Date();d.setHours(12);const diff=(d.getDay()+4)%7;d.setDate(d.getDate()-diff+weekOffset*7);return d}
+function shiftWeek(n){weekOffset+=n;render()}
+function toggle(id){const k=key(sel);const a=checks[k]||[];checks[k]=a.includes(id)?a.filter(x=>x!=id):[...a,id];save();render()}
+function addTask(){const i=document.getElementById('newt');const v=i.value.trim();if(!v)return;tasks.push({id:nextId++,t:v});i.value='';save();render()}
+function delTask(id){if(!confirm('حذف المهمة؟'))return;tasks=tasks.filter(x=>x.id!=id);save();render()}
+function render(){
+const total=tasks.length,done=doneCount(sel),p=total?Math.round(done/total*100):0;
+document.getElementById('pct').textContent=p+'%';
+document.getElementById('ring').style.background='conic-gradient(#8ef0cf '+p*3.6+'deg,#4a7a7a 0)';
+document.getElementById('cnt').textContent=done+' من '+total;
+document.getElementById('dt').textContent=sel.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+const ws=weekStart();let h='',wd=0;const names=['ثلاثاء','أربعاء','خميس','جمعة','سبت','أحد','اثنين'];
+for(let i=0;i<7;i++){const d=new Date(ws);d.setDate(ws.getDate()+i);const c=doneCount(d);wd+=c;
+h+='<div class="day '+(key(d)==key(sel)?'sel':'')+'" onclick="sel=new Date('+d.getTime()+');render()">'+names[i]+'<br>'+d.getDate()+'<br>'+c+'/'+total+'</div>'}
+document.getElementById('days').innerHTML=h;
+const we=new Date(ws);we.setDate(ws.getDate()+6);
+document.getElementById('range').textContent=ws.getDate()+'/'+(ws.getMonth()+1)+' – '+we.getDate()+'/'+(we.getMonth()+1);
+document.getElementById('week').textContent='إجمالي الأسبوع: '+wd+' من '+total*7+' مهمة ('+(total?Math.round(wd/(total*7)*100):0)+'%)';
+const a=checks[key(sel)]||[];
+document.getElementById('list').innerHTML=tasks.map(x=>'<div class="task '+(a.includes(x.id)?'done':'')+'"><div class="box" onclick="toggle('+x.id+')">'+(a.includes(x.id)?'✓':'')+'</div><div class="txt" onclick="toggle('+x.id+')">'+x.t+'</div><button class="del" onclick="delTask('+x.id+')">✕</button></div>').join('');
+}
+render();
+</script>
+</body>
+</html>
